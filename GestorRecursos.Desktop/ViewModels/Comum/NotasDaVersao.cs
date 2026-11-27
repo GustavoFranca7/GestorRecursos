@@ -21,6 +21,19 @@ public static class NotasDaVersao
 {
     public static IReadOnlyList<NotaDaVersao> Todas { get; } =
     [
+        new("1.4.0", "27/11/2026",
+            "A seção Veículos, a aba de multas refeita e os números do mês no painel.",
+            [
+                "Veículos: seção nova no menu, com todos os carros cadastrados. Busca por placa, RENAVAM, modelo ou nome do dono.",
+                "Veículos: clicar na linha abre o histórico do carro — quem está ligado a ele e todas as multas, de todos os clientes e de todas as épocas, com o andamento de cada recurso.",
+                "Veículos: avisos no topo para o carro sem ninguém vinculado e para o carro sem marca, cor, ano ou RENAVAM, que são os dados que o texto do recurso usa. Clicar no aviso filtra a lista.",
+                "Veículos: cadastrar e alterar um carro sem precisar passar pela tela de multa.",
+                "Ficha do cliente: a aba Veículos e multas foi refeita. Cada multa ocupa duas linhas — a infração em cima, e embaixo artigo, data e local numa frase só. Gravidade, valor e situação ficam alinhados à direita, iguais em todos os carros.",
+                "Ficha do cliente: multa sem recurso contratado agora diz isso na linha, em vez de deixar a coluna vazia.",
+                "Painel: duas abas. Prazos é a visão do dia como já era; Métricas mostra quanto entrou e quanto foi fechado no mês.",
+                "Painel: os números do mês vêm comparados com o mesmo trecho do mês anterior — de 1 até hoje contra 1 até o mesmo dia do mês passado."
+            ]),
+
         new("1.3.0", "17/11/2026",
             "Três seções novas no menu: Processos, Financeiro e Agenda.",
             [
