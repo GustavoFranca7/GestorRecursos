@@ -172,7 +172,7 @@
                     BorderBrush="{StaticResource Borda}" BorderThickness="1,1,1,0"
                     CornerRadius="10,10,0,0" Padding="14,9"
                     IsVisible="{Binding !SemNada}">
-                <Grid ColumnDefinitions="150,2.4*,2*,1.4*,86">
+                <Grid ColumnDefinitions="150,2.4*,2*,1.4*,116">
                     <TextBlock Grid.Column="0" Classes="cabecalho" Text="PLACA"/>
                     <TextBlock Grid.Column="1" Classes="cabecalho" Text="VEÍCULO"/>
                     <TextBlock Grid.Column="2" Classes="cabecalho" Text="DE QUEM É"/>
@@ -195,7 +195,7 @@
                                         <Button Classes="linhaveiculo" Classes.aberta="{Binding Aberto}"
                                                 Command="{Binding $parent[ItemsControl].((vm:VeiculosViewModel)DataContext).AlternarCommand}"
                                                 CommandParameter="{Binding}">
-                                            <Grid ColumnDefinitions="150,2.4*,2*,1.4*,86">
+                                            <Grid ColumnDefinitions="150,2.4*,2*,1.4*,116">
 
                                                 <StackPanel Grid.Column="0" Spacing="2"
                                                             VerticalAlignment="Center">
@@ -246,6 +246,18 @@
                                                                   Data="{StaticResource IconeEditar}"/>
                                                         </Viewbox>
                                                     </Button>
+
+                                                    <!-- Aparece em todo carro, e não só no que dá para
+                                                         apagar: a caixa é que explica por que não dá. -->
+                                                    <Button Classes="atalhoicone"
+                                                            ToolTip.Tip="Excluir este veículo"
+                                                            Command="{Binding $parent[ItemsControl].((vm:VeiculosViewModel)DataContext).PedirExclusaoCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <Viewbox Width="12" Height="12">
+                                                            <Path Fill="{StaticResource TextoApagado}" Stretch="Uniform"
+                                                                  Data="{StaticResource IconeExcluir}"/>
+                                                        </Viewbox>
+                                                    </Button>
                                                     <Viewbox Width="11" Height="11" Margin="6,0,0,0"
                                                              VerticalAlignment="Center">
                                                         <Path Fill="{StaticResource TextoApagado}" Stretch="Uniform"
@@ -265,7 +277,16 @@
 
                                                 <!-- Quem está ligado ao carro -->
                                                 <StackPanel Spacing="8">
-                                                    <TextBlock Classes="titulocartao" Text="DE QUEM É"/>
+                                                    <Grid ColumnDefinitions="Auto,*">
+                                                        <TextBlock Grid.Column="0" Classes="titulocartao"
+                                                                   VerticalAlignment="Center" Text="DE QUEM É"/>
+                                                        <!-- O vínculo se resolve aqui, onde o problema aparece -->
+                                                        <Button Grid.Column="1" Classes="atalhocartao"
+                                                                Content="+ ligar um cliente"
+                                                                HorizontalAlignment="Right"
+                                                                Command="{Binding $parent[UserControl].((vm:VeiculosViewModel)DataContext).VincularClienteCommand}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </Grid>
 
                                                     <ItemsControl ItemsSource="{Binding Donos}">
                                                         <ItemsControl.ItemTemplate>
@@ -417,5 +438,56 @@
 
         <ContentControl Content="{Binding Formulario}"
                         IsVisible="{Binding Formulario, Converter={x:Static vm:Conversores.NaoEhNulo}}"/>
+
+        <!-- ===== EXCLUIR VEÍCULO ===== -->
+        <Border Background="#73102A2C"
+                IsVisible="{Binding VeiculoAExcluir, Converter={x:Static vm:Conversores.NaoEhNulo}}">
+            <Border.Styles>
+                <!-- Local: é o único botão vermelho da tela, e Componentes.axaml é para
+                     o que serve a mais de uma. -->
+                <Style Selector="Button.perigoso">
+                    <Setter Property="Background" Value="{StaticResource Alerta}"/>
+                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="CornerRadius" Value="{StaticResource RaioBotao}"/>
+                    <Setter Property="Padding" Value="16,8"/>
+                    <Setter Property="FontSize" Value="13"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                </Style>
+                <Style Selector="Button.perigoso /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{StaticResource Alerta}"/>
+                </Style>
+                <Style Selector="Button.perigoso:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{StaticResource AlertaEscuro}"/>
+                </Style>
+            </Border.Styles>
+
+            <Border Width="470" Background="{StaticResource Cartao}"
+                    BorderBrush="{StaticResource Borda}" BorderThickness="1"
+                    CornerRadius="{StaticResource RaioCartao}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="24,20" BoxShadow="0 18 50 0 #35102A2C">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="5">
+                        <TextBlock FontSize="16" FontWeight="Bold"
+                                   Foreground="{StaticResource Texto}"
+                                   Text="{Binding VeiculoAExcluir.Placa, StringFormat='Excluir o veículo {0}?'}"/>
+                        <TextBlock Text="{Binding AvisoDaExclusao}" FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8"
+                                HorizontalAlignment="Right">
+                        <Button Classes="neutro" Padding="16,8"
+                                Content="{Binding TextoDeDesistir}"
+                                Command="{Binding DesistirDaExclusaoCommand}"/>
+                        <Button Classes="perigoso" Content="Excluir"
+                                IsVisible="{Binding PodeExcluir}"
+                                Command="{Binding ConfirmarExclusaoCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
     </Panel>
 </UserControl>

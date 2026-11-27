@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestorRecursos.Core.Data;
+using GestorRecursos.Desktop.Servicos;
 
 namespace GestorRecursos.Desktop.ViewModels;
 
@@ -118,6 +119,17 @@ public partial class VeiculosViewModel : ViewModelBase
             Resumo = quantos == 1 ? "1 veículo" : $"{quantos} veículos";
 
             Filtrar();
+
+            if (_reabrir > 0)
+            {
+                var voltar = _todos.FirstOrDefault(v => v.Id == _reabrir);
+                _reabrir = 0;
+
+                if (voltar is not null)
+                {
+                    await Alternar(voltar);
+                }
+            }
         }
         catch (Exception excecao)
         {
@@ -263,6 +275,125 @@ public partial class VeiculosViewModel : ViewModelBase
                 CarregarCommand.Execute(null);
             });
     }
+
+    /// <summary>Liga um cliente ao carro sem sair da seção Veículos.</summary>
+    /// <remarks>
+    /// O filtro "sem dono vinculado" mostra o problema aqui; mandar resolver na ficha do
+    /// cliente era mandar para outra tela, que é onde a tarefa se perde.
+    /// </remarks>
+    [RelayCommand]
+    private void VincularCliente(VeiculoViewModel? veiculo)
+    {
+        if (veiculo is null)
+        {
+            return;
+        }
+
+        Formulario = new VinculoDeVeiculoViewModel(
+            veiculo.Id,
+            veiculo.Placa,
+            aoCancelar: () => Formulario = null,
+            aoSalvar: () =>
+            {
+                Formulario = null;
+
+                // O histórico já carregado ficaria sem o vínculo novo: recarrega tudo e
+                // reabre o carro, para a pessoa ver o resultado do que acabou de fazer.
+                _reabrir = veiculo.Id;
+                CarregarCommand.Execute(null);
+            });
+    }
+
+    /// <summary>Qual veículo reabrir depois de recarregar a lista. Zero quando nenhum.</summary>
+    private int _reabrir;
+
+    // ---------------------------------------------------------------------
+    // Excluir veículo
+    // ---------------------------------------------------------------------
+
+    /// <summary>O veículo que está na pergunta de exclusão. Nulo quando não há pergunta.</summary>
+    [ObservableProperty]
+    public partial VeiculoViewModel? VeiculoAExcluir { get; set; }
+
+    [ObservableProperty]
+    public partial string AvisoDaExclusao { get; set; } = string.Empty;
+
+    /// <summary>Falso quando o carro tem multa: aí a caixa só explica por que não dá.</summary>
+    [ObservableProperty]
+    public partial bool PodeExcluir { get; set; }
+
+    /// <summary>Sem o botão de excluir ao lado, "Cancelar" soaria como desfazer algo.</summary>
+    public string TextoDeDesistir => PodeExcluir ? "Cancelar" : "Entendi";
+
+    partial void OnPodeExcluirChanged(bool value) => OnPropertyChanged(nameof(TextoDeDesistir));
+
+    [RelayCommand]
+    private async Task PedirExclusao(VeiculoViewModel? veiculo)
+    {
+        if (veiculo is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var (multas, vinculos) = await _veiculos.DependenciasAsync(veiculo.Id);
+
+            PodeExcluir = multas == 0;
+
+            // A multa sustenta o recurso contratado: apagar o carro levaria embora o
+            // histórico de um serviço vendido.
+            AvisoDaExclusao = multas > 0
+                ? $"Este veículo tem {Quantas(multas, "multa", "multas")} registrada"
+                  + $"{(multas == 1 ? string.Empty : "s")}. Apagar o carro levaria junto o "
+                  + "histórico dos recursos. Apague as multas primeiro, se for o caso."
+                : vinculos > 0
+                    ? $"O veículo some do sistema e deixa de aparecer para "
+                      + $"{Quantas(vinculos, "cliente", "clientes")}. Os clientes não são afetados."
+                    : "O veículo não tem multa nem cliente vinculado. Some do sistema.";
+
+            VeiculoAExcluir = veiculo;
+        }
+        catch (Exception excecao)
+        {
+            Erro = $"Não foi possível conferir o veículo: {excecao.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void DesistirDaExclusao() => VeiculoAExcluir = null;
+
+    [RelayCommand]
+    private async Task ConfirmarExclusao()
+    {
+        if (VeiculoAExcluir is not { } veiculo)
+        {
+            return;
+        }
+
+        var placa = veiculo.Placa;
+        VeiculoAExcluir = null;
+
+        try
+        {
+            if (await _veiculos.ExcluirAsync(veiculo.Id))
+            {
+                Notificacoes.Sucesso($"Veículo {placa} excluído.");
+                CarregarCommand.Execute(null);
+            }
+            else
+            {
+                Erro = $"O veículo {placa} não foi excluído: alguma multa foi registrada nele.";
+            }
+        }
+        catch (Exception excecao)
+        {
+            Erro = $"Não foi possível excluir o veículo: {excecao.Message}";
+        }
+    }
+
+    private static string Quantas(int quantos, string singular, string plural) =>
+        quantos == 1 ? $"1 {singular}" : $"{quantos} {plural}";
 
     /// <summary>Leva à ficha do cliente — o fim do caminho que começa na placa.</summary>
     /// <remarks>Aceita nulo porque a multa pode não ter recurso contratado.</remarks>

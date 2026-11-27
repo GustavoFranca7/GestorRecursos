@@ -515,4 +515,79 @@ public class VeiculoDAO
 
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancelamento)) > 0;
     }
+
+    /// <summary>O que depende do veículo, para a confirmação dizer o que se perde.</summary>
+    public async Task<(int Multas, int Vinculos)> DependenciasAsync(
+        int veiculoId, CancellationToken cancelamento = default)
+    {
+        const string sql = """
+            SELECT (SELECT COUNT(*) FROM MULTAS          WHERE VEICULO_ID = :id),
+                   (SELECT COUNT(*) FROM CLIENTE_VEICULO WHERE VEICULO_ID = :id)
+              FROM DUAL
+            """;
+
+        await using var conexao = await Database.AbrirAsync(cancelamento);
+        await using var cmd = conexao.Comando(sql);
+        cmd.Param("id", veiculoId);
+
+        await using var reader = (OracleDataReader)await cmd.ExecuteReaderAsync(cancelamento);
+        return await reader.ReadAsync(cancelamento)
+            ? (reader.Inteiro(0), reader.Inteiro(1))
+            : (0, 0);
+    }
+
+    /// <summary>Apaga o veículo e os vínculos dele, em transação.</summary>
+    /// <remarks>
+    /// <b>Carro com multa não se apaga.</b> A multa é de um cliente e sustenta o recurso
+    /// contratado: apagar o carro levaria embora o histórico de um serviço vendido. Esta
+    /// exclusão existe para o carro cadastrado por engano, e só para ele.
+    ///
+    /// Os vínculos vão junto porque não são dado próprio — são a ligação entre duas
+    /// coisas, e uma delas deixou de existir. O cliente fica intacto.
+    /// </remarks>
+    /// <returns>Falso quando o veículo tem multa, ou quando já não existe.</returns>
+    public async Task<bool> ExcluirAsync(int veiculoId, CancellationToken cancelamento = default)
+    {
+        await using var conexao = await Database.AbrirAsync(cancelamento);
+        await using var transacao = (OracleTransaction)await conexao.BeginTransactionAsync(cancelamento);
+
+        try
+        {
+            // Conferido aqui dentro, e não só na tela: entre a confirmação e o clique a
+            // multa pode ter sido cadastrada por outra janela.
+            await using (var cmd = conexao.Comando(
+                "SELECT COUNT(*) FROM MULTAS WHERE VEICULO_ID = :id", transacao))
+            {
+                cmd.Param("id", veiculoId);
+                if (Convert.ToInt32(await cmd.ExecuteScalarAsync(cancelamento)) > 0)
+                {
+                    await transacao.RollbackAsync(cancelamento);
+                    return false;
+                }
+            }
+
+            await using (var cmd = conexao.Comando(
+                "DELETE FROM CLIENTE_VEICULO WHERE VEICULO_ID = :id", transacao))
+            {
+                cmd.Param("id", veiculoId);
+                await cmd.ExecuteNonQueryAsync(cancelamento);
+            }
+
+            int apagados;
+            await using (var cmd = conexao.Comando(
+                "DELETE FROM VEICULOS WHERE ID = :id", transacao))
+            {
+                cmd.Param("id", veiculoId);
+                apagados = await cmd.ExecuteNonQueryAsync(cancelamento);
+            }
+
+            await transacao.CommitAsync(cancelamento);
+            return apagados > 0;
+        }
+        catch
+        {
+            await transacao.RollbackAsync(cancelamento);
+            throw;
+        }
+    }
 }
