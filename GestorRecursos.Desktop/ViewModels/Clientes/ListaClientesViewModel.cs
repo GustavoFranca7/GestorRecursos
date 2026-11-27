@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestorRecursos.Core.Data;
 using GestorRecursos.Core.Models;
+using GestorRecursos.Desktop.Servicos;
 
 namespace GestorRecursos.Desktop.ViewModels;
 
@@ -374,6 +375,90 @@ public partial class ListaClientesViewModel : ViewModelBase
         catch (Exception excecao)
         {
             MostrarErro("Não foi possível restaurar", excecao);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Exportar
+    // ---------------------------------------------------------------------
+
+    /// <summary>Exporta o que está filtrado na tela, e não só a página aberta.</summary>
+    /// <remarks>
+    /// CSV, e não PDF: quem exporta a lista quer <b>mexer</b> nela — somar o em aberto,
+    /// ordenar por prazo, cruzar com outra planilha. PDF serviria para imprimir, que é
+    /// outra necessidade e ainda não apareceu.
+    /// </remarks>
+    [RelayCommand]
+    private async Task Exportar()
+    {
+        // Em busca, a tela já tem todos os resultados numa página só; na listagem, não:
+        // exportar o que está à vista entregaria 10 de 128 sem avisar.
+        var linhas = EmBusca
+            ? Linhas.Select(l => l.Dados).ToList()
+            : (await _clientes.ListarResumoAsync(1, Math.Max(TotalRegistros, 1), Filtro)).Itens.ToList();
+
+        await ExportarEstes(linhas, "clientes");
+    }
+
+    /// <summary>Exporta só os marcados, que é o que a barra de seleção oferece.</summary>
+    [RelayCommand]
+    private async Task ExportarSelecionados() =>
+        await ExportarEstes(
+            [.. Linhas.Where(l => l.Selecionado).Select(l => l.Dados)],
+            "clientes-selecionados");
+
+    private async Task ExportarEstes(IReadOnlyList<ResumoCliente> clientes, string nomeBase)
+    {
+        if (clientes.Count == 0)
+        {
+            Notificacoes.Informar("Não há clientes para exportar.");
+            return;
+        }
+
+        var caminho = await Arquivos.OndeSalvarCsvAsync(
+            $"{nomeBase}-{DateTime.Today:yyyy-MM-dd}.csv");
+
+        if (caminho is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // CPF e WhatsApp pontuados, e não como o banco guarda: 11 dígitos puros o
+            // Excel entende como número, e o CPF que começa com zero perde o zero. Com a
+            // pontuação ele vira texto e chega inteiro.
+            var linhas = new List<string?[]>
+            {
+                new string?[]
+                {
+                    "Nome", "CPF", "WhatsApp", "Cidade", "UF", "Placas",
+                    "Em aberto", "Prazo mais próximo", "Fase do prazo"
+                }
+            };
+
+            linhas.AddRange(clientes.Select(c => new string?[]
+            {
+                c.Nome,
+                Formato.Cpf(c.Cpf),
+                Formato.Telefone(c.Whatsapp),
+                c.Cidade,
+                c.Estado,
+                c.Placas,
+                Csv.Dinheiro(c.EmAberto),
+                Csv.Data(c.PrazoMaisProximo),
+                Rotulos.Fase(c.FaseDoPrazo)
+            }));
+
+            await Csv.GravarAsync(caminho, linhas);
+
+            Notificacoes.Sucesso(clientes.Count == 1
+                ? "1 cliente exportado."
+                : $"{clientes.Count} clientes exportados.");
+        }
+        catch (Exception excecao)
+        {
+            MostrarErro("Não foi possível exportar", excecao);
         }
     }
 

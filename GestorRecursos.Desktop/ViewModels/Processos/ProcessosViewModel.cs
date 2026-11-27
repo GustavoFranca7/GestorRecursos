@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestorRecursos.Core.Data;
 using GestorRecursos.Core.Models;
+using GestorRecursos.Desktop.Servicos;
 
 namespace GestorRecursos.Desktop.ViewModels;
 
@@ -283,6 +284,66 @@ public partial class ProcessosViewModel : ViewModelBase
     /// <summary>Leva à ficha do cliente, para o que esta tela não mostra.</summary>
     [RelayCommand]
     private void AbrirCliente(int clienteId) => _aoAbrirCliente?.Invoke(clienteId);
+
+    /// <summary>Grava numa planilha exatamente o que os filtros deixaram na tela.</summary>
+    /// <remarks>
+    /// Aqui a filtragem é em memória e <see cref="Linhas"/> já é a lista inteira filtrada,
+    /// sem paginação: o que se exporta é o que se vê, sem segunda ida ao banco.
+    /// </remarks>
+    [RelayCommand]
+    private async Task Exportar()
+    {
+        if (Linhas.Count == 0)
+        {
+            Notificacoes.Informar("Não há processos para exportar.");
+            return;
+        }
+
+        var caminho = await Arquivos.OndeSalvarCsvAsync($"processos-{DateTime.Today:yyyy-MM-dd}.csv");
+
+        if (caminho is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var linhas = new List<string?[]>
+            {
+                new string?[]
+                {
+                    "Cliente", "CPF", "WhatsApp", "Serviço", "Identificação", "Placa",
+                    "Fase", "Situação", "Órgão", "Protocolo", "Prazo", "Contratado em"
+                }
+            };
+
+            linhas.AddRange(Linhas.Select(l => new string?[]
+            {
+                l.Nome,
+                l.CpfFormatado,
+                l.WhatsappFormatado,
+                l.Titulo,
+                l.Identificacao,
+                l.Placa,
+                l.SeloFase.Texto,
+                l.SeloSituacao.Texto,
+                l.Orgao,
+                l.NumeroProtocolo,
+                Csv.Data(l.PrazoData),
+                Csv.Data(l.ContratadoEm)
+            }));
+
+            await Csv.GravarAsync(caminho, linhas);
+
+            Notificacoes.Sucesso(Linhas.Count == 1
+                ? "1 processo exportado."
+                : $"{Linhas.Count} processos exportados.");
+        }
+        catch (Exception excecao)
+        {
+            Erro = $"Não foi possível exportar: {excecao.Message}";
+        }
+    }
 
     /// <summary>Registra o protocolo de uma fase sem sair da lista.</summary>
     [RelayCommand]

@@ -199,7 +199,7 @@
             </Grid>
 
             <!-- ============ BUSCA E ABAS ============ -->
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,14">
 
                 <Panel Grid.Column="0" Width="420" HorizontalAlignment="Left">
                     <TextBox Classes="busca" Text="{Binding TermoBusca}"
@@ -237,7 +237,13 @@
                     </StackPanel>
                 </Button>
 
-                <Button Grid.Column="2" Classes="neutro" Content="Atualizar"
+                <Button Grid.Column="2" Classes="neutro" Content="Exportar"
+                        FontSize="11.5" Padding="12,7" Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="Gravar a lista filtrada numa planilha CSV"
+                        Command="{Binding ExportarCommand}"/>
+
+                <Button Grid.Column="3" Classes="neutro" Content="Atualizar"
                         FontSize="11.5" Padding="12,7" VerticalAlignment="Center"
                         Command="{Binding CarregarCommand}"/>
             </Grid>

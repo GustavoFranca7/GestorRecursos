@@ -22,6 +22,7 @@ public partial class LinhaClienteViewModel : ObservableObject
 {
     public LinhaClienteViewModel(ResumoCliente dados)
     {
+        Dados = dados;
         Id = dados.Id;
         Nome = dados.Nome;
         CpfFormatado = Formato.Cpf(dados.Cpf);
@@ -41,6 +42,9 @@ public partial class LinhaClienteViewModel : ObservableObject
         SeloPrazo = MontarSeloPrazo(diasAteOPrazo);
         SeloFase = MontarSeloFase(dados.FaseDoPrazo);
     }
+
+    /// <summary>O registro cru, para a exportação não ter de desfazer a formatação.</summary>
+    public ResumoCliente Dados { get; }
 
     public int Id { get; }
 

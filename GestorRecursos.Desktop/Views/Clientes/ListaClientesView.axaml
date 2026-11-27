@@ -147,7 +147,9 @@
                 </StackPanel>
 
                 <Button Grid.Column="2" Classes="neutro" Content="Exportar" Margin="14,0,0,0"
-                        IsVisible="{Binding MostrarCabecalho}"/>
+                        ToolTip.Tip="Gravar a lista filtrada numa planilha CSV"
+                        IsVisible="{Binding MostrarCabecalho}"
+                        Command="{Binding ExportarCommand}"/>
                 <!-- Ao lado do cadastro porque faz a mesma coisa, só que de muitos de uma vez -->
                 <Button Grid.Column="3" Classes="neutro" Content="Importar" Margin="8,0,0,0"
                         ToolTip.Tip="Criar cadastros a partir de procurações já emitidas"
@@ -212,10 +214,11 @@
                             Command="{Binding LimparSelecaoCommand}"/>
 
                     <Button Grid.Column="3" Classes="neutro" Content="Exportar"
-                            IsEnabled="False" Margin="0,0,8,0" Padding="14,6"
+                            Margin="0,0,8,0" Padding="14,6"
                             VerticalAlignment="Center"
                             IsVisible="{Binding MostrarCabecalho}"
-                            ToolTip.Tip="A exportação ainda será construída"/>
+                            ToolTip.Tip="Gravar os marcados numa planilha CSV"
+                            Command="{Binding ExportarSelecionadosCommand}"/>
                     <!-- No arquivo, o que o lote oferece é a volta -->
                     <Button Grid.Column="3" Classes="neutro" Content="Restaurar"
                             Margin="0,0,8,0" Padding="14,6" VerticalAlignment="Center"

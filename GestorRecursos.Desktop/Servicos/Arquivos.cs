@@ -43,6 +43,28 @@ public static class Arquivos
         return escolhido?.TryGetLocalPath();
     }
 
+    /// <summary>Pergunta onde gravar a planilha exportada. Nulo quando desiste.</summary>
+    public static async Task<string?> OndeSalvarCsvAsync(string nomeSugerido)
+    {
+        if (_janela?.StorageProvider is not { } armazenamento)
+        {
+            return null;
+        }
+
+        var escolhido = await armazenamento.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Salvar planilha",
+            SuggestedFileName = nomeSugerido,
+            DefaultExtension = "csv",
+            FileTypeChoices =
+            [
+                new("Planilha CSV") { Patterns = ["*.csv"], MimeTypes = ["text/csv"] }
+            ]
+        });
+
+        return escolhido?.TryGetLocalPath();
+    }
+
     /// <summary>Pergunta onde gravar um anexo, pelo tipo que o nome dele indica.</summary>
     /// <remarks>
     /// Separado do <see cref="OndeSalvarPdfAsync"/> porque o anexo pode ser Word, e
