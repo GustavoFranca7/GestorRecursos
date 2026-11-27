@@ -101,6 +101,9 @@ public static class Formato
     public static string DiaPorExtenso(System.DateTime data) =>
         data.ToString("dddd, d 'de' MMMM 'de' yyyy", Brasil);
 
+    /// <summary>"novembro" — só o nome do mês, para rotular os números do período.</summary>
+    public static string Mes(System.DateTime data) => data.ToString("MMMM", Brasil);
+
     /// <summary>"10/10/2026" ou "10102026" viram data. Nulo quando não é data nenhuma.</summary>
     /// <remarks>
     /// Lê pelos dígitos porque é isso que a máscara de digitação entrega, com ou sem as

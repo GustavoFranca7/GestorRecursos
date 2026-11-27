@@ -43,6 +43,37 @@ public class PainelDAO
          ORDER BY V.DIAS_DESDE_CONTRATACAO DESC, V.EM_ABERTO DESC
         """;
 
+    // Os dois meses na mesma consulta, por agregacao condicional. Duas consultas
+    // trariam o dobro de idas ao banco para somar a mesma coluna.
+    //
+    // O WHERE externo existe para o Oracle nao varrer a tabela inteira: ele corta de
+    // uma vez o que nenhum dos dois CASE aproveitaria.
+    private const string SqlEntrou = """
+        SELECT NVL(SUM(CASE WHEN P.DATA_PAGAMENTO >= :inicioMes
+                             AND P.DATA_PAGAMENTO <  :fimMes      THEN P.VALOR END), 0),
+               NVL(SUM(CASE WHEN P.DATA_PAGAMENTO >= :inicioAntes
+                             AND P.DATA_PAGAMENTO <  :fimAntes    THEN P.VALOR END), 0)
+          FROM PAGAMENTOS P
+         WHERE P.DATA_PAGAMENTO >= :inicioAntes
+           AND P.DATA_PAGAMENTO <  :fimMes
+        """;
+
+    // Cancelada nao conta como fechada: o servico desfeito nao foi vendido.
+    private const string SqlFechados = """
+        SELECT COUNT(CASE WHEN C.DATA_CONTRATACAO >= :inicioMes
+                           AND C.DATA_CONTRATACAO <  :fimMes   THEN 1 END),
+               NVL(SUM(CASE WHEN C.DATA_CONTRATACAO >= :inicioMes
+                             AND C.DATA_CONTRATACAO <  :fimMes   THEN C.VALOR_FINAL END), 0),
+               COUNT(CASE WHEN C.DATA_CONTRATACAO >= :inicioAntes
+                           AND C.DATA_CONTRATACAO <  :fimAntes THEN 1 END),
+               NVL(SUM(CASE WHEN C.DATA_CONTRATACAO >= :inicioAntes
+                             AND C.DATA_CONTRATACAO <  :fimAntes THEN C.VALOR_FINAL END), 0)
+          FROM CONTRATACOES C
+         WHERE C.DATA_CONTRATACAO >= :inicioAntes
+           AND C.DATA_CONTRATACAO <  :fimMes
+           AND C.SITUACAO <> 'CANCELADO'
+        """;
+
     /// <summary>Monta a visão do dia inteira: prazos abertos e cobranças em aberto.</summary>
     /// <remarks>
     /// Traz todos os prazos abertos, e não só os da semana: a filtragem é na tela. São
@@ -95,6 +126,71 @@ public class PainelDAO
             }
         }
 
-        return new VisaoDoDia { Prazos = prazos, Cobrancas = cobrancas };
+        return new VisaoDoDia
+        {
+            Prazos = prazos,
+            Cobrancas = cobrancas,
+            Mes = await NumerosDoMesAsync(conexao, cancelamento)
+        };
+    }
+
+    /// <summary>O mês corrente e o trecho equivalente do anterior (RF-45, RF-49, RF-50).</summary>
+    /// <remarks>
+    /// Reaproveita a conexão de <see cref="MontarAsync"/>: é a mesma tela, e abrir outra
+    /// ligação com a nuvem para somar duas colunas sairia caro em espera.
+    /// </remarks>
+    private static async Task<ComparacaoDoMes> NumerosDoMesAsync(
+        OracleConnection conexao,
+        CancellationToken cancelamento)
+    {
+        var hoje = DateTime.Today;
+        var inicioMes = new DateTime(hoje.Year, hoje.Month, 1);
+
+        // O fim é exclusivo e cai na meia-noite de amanhã: pagamento lançado hoje às 14h
+        // ficaria de fora se o corte fosse a data de hoje.
+        var fimMes = hoje.AddDays(1);
+
+        var inicioAntes = inicioMes.AddMonths(-1);
+
+        // Mesmo número de dias corridos, limitado ao fim do mês anterior — em 31 de março
+        // o trecho equivalente de fevereiro é fevereiro inteiro.
+        var fimAntes = inicioAntes.AddDays((fimMes - inicioMes).Days);
+        if (fimAntes > inicioMes)
+        {
+            fimAntes = inicioMes;
+        }
+
+        var agora = new NumerosDoMes { Mes = inicioMes, Ate = hoje };
+        var antes = new NumerosDoMes { Mes = inicioAntes, Ate = fimAntes.AddDays(-1) };
+
+        await using (var cmd = conexao.Comando(SqlEntrou))
+        {
+            cmd.Param("inicioMes", inicioMes).Param("fimMes", fimMes)
+               .Param("inicioAntes", inicioAntes).Param("fimAntes", fimAntes);
+
+            await using var reader = (OracleDataReader)await cmd.ExecuteReaderAsync(cancelamento);
+            if (await reader.ReadAsync(cancelamento))
+            {
+                agora.Entrou = reader.Decimal(0);
+                antes.Entrou = reader.Decimal(1);
+            }
+        }
+
+        await using (var cmd = conexao.Comando(SqlFechados))
+        {
+            cmd.Param("inicioMes", inicioMes).Param("fimMes", fimMes)
+               .Param("inicioAntes", inicioAntes).Param("fimAntes", fimAntes);
+
+            await using var reader = (OracleDataReader)await cmd.ExecuteReaderAsync(cancelamento);
+            if (await reader.ReadAsync(cancelamento))
+            {
+                agora.Fechados = reader.Inteiro(0);
+                agora.ValorFechado = reader.Decimal(1);
+                antes.Fechados = reader.Inteiro(2);
+                antes.ValorFechado = reader.Decimal(3);
+            }
+        }
+
+        return new ComparacaoDoMes { Agora = agora, Anterior = antes };
     }
 }

@@ -66,15 +66,23 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*" Margin="24,20,24,16">
+    <Grid RowDefinitions="Auto,*" Margin="24,20,24,16">
 
-        <!-- ============ O DIA E OS NÚMEROS ============ -->
+        <!-- ============ AS DUAS PERGUNTAS, UMA POR ABA ============
+             O dia é o que se abre de manhã e cobra ação; o mês é consulta, e se olha
+             quando se quer olhar. Juntos na mesma tela, o mês roubava altura das listas,
+             que são o motivo de o painel existir. -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
-            <StackPanel Grid.Column="0" Spacing="1">
-                <TextBlock Text="O dia" FontSize="19" FontWeight="SemiBold"
-                           Foreground="{StaticResource Texto}"/>
-                <TextBlock Text="{Binding DataDeHoje}" FontSize="12.5"
-                           Foreground="{StaticResource TextoFraco}"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
+                        VerticalAlignment="Center">
+                <Button Classes="aba" Content="Prazos"
+                        Classes.escolhida="{Binding AbaPrazos}"
+                        Command="{Binding TrocarAbaCommand}"
+                        CommandParameter="{x:Static vm:AbaDoPainel.Prazos}"/>
+                <Button Classes="aba" Content="Métricas"
+                        Classes.escolhida="{Binding AbaMetricas}"
+                        Command="{Binding TrocarAbaCommand}"
+                        CommandParameter="{x:Static vm:AbaDoPainel.Metricas}"/>
             </StackPanel>
 
             <Button Grid.Column="1" Classes="neutro" Content="Atualizar"
@@ -83,6 +91,16 @@
                     ToolTip.Tip="Buscar os prazos e as cobranças de novo"
                     Command="{Binding CarregarCommand}"/>
         </Grid>
+
+        <!-- ============ ABA: PRAZOS ============ -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" IsVisible="{Binding AbaPrazos}">
+
+            <StackPanel Grid.Row="0" Spacing="1" Margin="0,0,0,14">
+                <TextBlock Text="O dia" FontSize="19" FontWeight="SemiBold"
+                           Foreground="{StaticResource Texto}"/>
+                <TextBlock Text="{Binding DataDeHoje}" FontSize="12.5"
+                           Foreground="{StaticResource TextoFraco}"/>
+            </StackPanel>
 
         <!-- Quatro contagens: o que já passou, o que é hoje, o que vem e o que falta
              receber. São os números da RF-46 a RF-48 que a visão do dia precisa. -->
@@ -339,13 +357,124 @@
                 </Panel>
             </Grid>
         </Grid>
+        </Grid>
+
+        <!-- ============ ABA: MÉTRICAS ============
+             Quanto entrou, quanto foi fechado e como isso se compara com o mês passado.
+             RF-45, RF-49 e RF-50. -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding AbaMetricas}">
+
+            <StackPanel Grid.Row="0" Spacing="1" Margin="0,0,0,14">
+                <TextBlock Text="{Binding TituloDoMes}" FontSize="19" FontWeight="SemiBold"
+                           Foreground="{StaticResource Texto}"/>
+                <!-- Sem dizer contra o que se compara, a seta não quer dizer nada -->
+                <TextBlock Text="{Binding ComparadoCom}" FontSize="12.5"
+                           Foreground="{StaticResource TextoFraco}"/>
+            </StackPanel>
+
+            <!-- Entrou e fechado são números diferentes de propósito: serviço fechado em
+                 outubro e pago em novembro cai num mês e aparece no outro. -->
+            <Grid Grid.Row="1" ColumnDefinitions="*,*,*" Margin="0,0,0,16"
+                  IsVisible="{Binding TemNumerosDoMes}">
+                <Border Grid.Column="0" Classes="cartao" Margin="0,0,5,0">
+                    <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <TextBlock Classes="contagem" Text="{Binding Entrou}"
+                                       FontSize="23" LineHeight="31"
+                                       Foreground="{StaticResource Sucesso}"/>
+                            <TextBlock Text="{Binding VariacaoEntrou}" FontSize="11.5"
+                                       VerticalAlignment="Bottom" Margin="0,0,0,5"
+                                       Foreground="{Binding CorDaVariacaoEntrou, Converter={x:Static vm:Conversores.Pincel}}"/>
+                        </StackPanel>
+                        <TextBlock Classes="rotuloCartao" Text="entrou no mês"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="cartao" Margin="5,0">
+                    <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <TextBlock Classes="contagem" Text="{Binding ValorFechado}"
+                                       FontSize="23" LineHeight="31"
+                                       Foreground="{StaticResource Texto}"/>
+                            <TextBlock Text="{Binding VariacaoFechados}" FontSize="11.5"
+                                       VerticalAlignment="Bottom" Margin="0,0,0,5"
+                                       Foreground="{Binding CorDaVariacaoFechados, Converter={x:Static vm:Conversores.Pincel}}"/>
+                        </StackPanel>
+                        <TextBlock Classes="rotuloCartao" Text="{Binding Fechados}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Classes="cartao" Margin="5,0,0,0">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="contagem" Text="{Binding TotalEmAberto}"
+                                   FontSize="23" LineHeight="31"
+                                   Foreground="{StaticResource Alerta}"/>
+                        <!-- Sem variação: é saldo acumulado, não movimento do mês -->
+                        <TextBlock Classes="rotuloCartao" Text="a receber, de todos os meses"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Os dois meses lado a lado. É o que a RF-50 pede, e lê-se como planilha,
+                 que é o formato que a RNF-13 escolheu para o sistema inteiro. -->
+            <Border Grid.Row="2" Classes="cartao" Padding="0" ClipToBounds="True"
+                    HorizontalAlignment="Left" MinWidth="520"
+                    IsVisible="{Binding TemNumerosDoMes}">
+                <StackPanel>
+                    <Border Background="{StaticResource Fundo}"
+                            BorderBrush="{StaticResource BordaClara}" BorderThickness="0,0,0,1"
+                            Padding="16,9">
+                        <Grid ColumnDefinitions="*,130,130">
+                            <TextBlock Grid.Column="0" Classes="cabecalho" Text=""/>
+                            <TextBlock Grid.Column="1" Classes="cabecalho" TextAlignment="Right"
+                                       Text="{Binding NomeDoMes}"/>
+                            <TextBlock Grid.Column="2" Classes="cabecalho" TextAlignment="Right"
+                                       Text="{Binding NomeDoMesAnterior}"/>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,130,130" Margin="16,10,16,0">
+                        <TextBlock Grid.Column="0" Text="Entrou" FontSize="12.5"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Entrou}" FontSize="12.5"
+                                   FontWeight="SemiBold" TextAlignment="Right"
+                                   Foreground="{StaticResource Texto}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding EntrouAnterior}" FontSize="12.5"
+                                   TextAlignment="Right"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,130,130" Margin="16,8,16,0">
+                        <TextBlock Grid.Column="0" Text="Serviços fechados" FontSize="12.5"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding FechadosNumero}" FontSize="12.5"
+                                   FontWeight="SemiBold" TextAlignment="Right"
+                                   Foreground="{StaticResource Texto}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding FechadosAnteriorNumero}"
+                                   FontSize="12.5" TextAlignment="Right"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,130,130" Margin="16,8,16,14">
+                        <TextBlock Grid.Column="0" Text="Valor fechado" FontSize="12.5"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ValorFechado}" FontSize="12.5"
+                                   FontWeight="SemiBold" TextAlignment="Right"
+                                   Foreground="{StaticResource Texto}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding ValorFechadoAnterior}"
+                                   FontSize="12.5" TextAlignment="Right"
+                                   Foreground="{StaticResource TextoFraco}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
 
         <!-- ============ CARREGANDO E ERRO, POR CIMA DAS DUAS LISTAS ============ -->
-        <TextBlock Grid.Row="2" Text="Carregando..." IsVisible="{Binding Carregando}"
+        <TextBlock Grid.Row="1" Text="Carregando..." IsVisible="{Binding Carregando}"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    FontSize="13" Foreground="{StaticResource TextoFraco}"/>
 
-        <Border Grid.Row="2" IsVisible="{Binding Erro, Converter={x:Static vm:Conversores.NaoEhNulo}}"
+        <Border Grid.Row="1" IsVisible="{Binding Erro, Converter={x:Static vm:Conversores.NaoEhNulo}}"
                 Background="{StaticResource AlertaClaro}"
                 BorderBrush="{StaticResource AlertaBorda}" BorderThickness="1"
                 CornerRadius="{StaticResource RaioCartao}" Padding="18,14"
